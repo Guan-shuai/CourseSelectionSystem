@@ -1,7 +1,8 @@
 package com.university.course;
 
 import com.university.course.model.Student;
-import com.university.course.repository.FileRepository;
+import com.university.course.db.DatabaseManager;
+import com.university.course.service.CourseCatalogService;
 import com.university.course.service.EnrollmentService;
 import java.nio.file.Path;
 import java.util.Scanner;
@@ -12,8 +13,10 @@ public final class MainApp {
 
     public static void main(String[] args) {
         Student student = new Student("S001", "Alice");
-        EnrollmentService service = new EnrollmentService(new FileRepository(Path.of("data")));
-        try (Scanner input = new Scanner(System.in)) {
+        var path = Path.of(System.getProperty("course.db", "data/courseDB")).toAbsolutePath();
+        try (var database = new DatabaseManager("jdbc:derby:" + path); Scanner input = new Scanner(System.in)) {
+            var service = new EnrollmentService(database);
+            var catalog = new CourseCatalogService(database);
             while (true) {
                 System.out.println("""
                         === Course Selection System ===
@@ -28,7 +31,7 @@ public final class MainApp {
                 String choice = input.nextLine().strip();
                 try {
                     switch (choice) {
-                        case "1" -> service.browseCourses().forEach(System.out::println);
+                        case "1" -> catalog.browseCourses().forEach(System.out::println);
                         case "2", "3" -> {
                             System.out.print("Course code: ");
                             if (!input.hasNextLine()) {
