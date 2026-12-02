@@ -42,11 +42,10 @@ public final class DatabaseManager implements UnitOfWork, AutoCloseable {
             connection.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
             connection.setAutoCommit(false);
             try {
-                if (write) {
-                    // Serialise reservation and catalogue changes before any DAO reads.
-                    try (var statement = connection.createStatement()) {
-                        statement.executeUpdate("LOCK TABLE COURSES IN EXCLUSIVE MODE");
-                    }
+                // Always lock the catalogue first so timetable reads and enrollment writes agree on lock order.
+                try (var statement = connection.createStatement()) {
+                    String mode = write ? "EXCLUSIVE" : "SHARE";
+                    statement.executeUpdate("LOCK TABLE COURSES IN " + mode + " MODE");
                 }
                 T result = operation.apply(DaoFactory.forConnection(connection));
                 connection.commit();

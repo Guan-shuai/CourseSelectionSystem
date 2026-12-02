@@ -103,6 +103,37 @@ public class CourseWorkflowTest {
     }
 
     @Test
+    public void timetableReadsCanOverlapRepeatedEnrollmentChanges() throws Exception {
+        var executor = Executors.newFixedThreadPool(2);
+        var start = new CountDownLatch(1);
+        try {
+            var reader = executor.submit(() -> {
+                assertTrue(start.await(5, TimeUnit.SECONDS));
+                for (int i = 0; i < 12; i++) {
+                    List<String> timetable = enrolledCourses("S001");
+                    assertTrue(timetable.isEmpty() || timetable.equals(List.of("CS101")));
+                }
+                return null;
+            });
+            var writer = executor.submit(() -> {
+                assertTrue(start.await(5, TimeUnit.SECONDS));
+                for (int i = 0; i < 6; i++) {
+                    enrollment.processEnrollment("S001", "CS101");
+                    enrollment.processWithdrawal("S001", "CS101");
+                }
+                return null;
+            });
+            start.countDown();
+            reader.get(15, TimeUnit.SECONDS);
+            writer.get(15, TimeUnit.SECONDS);
+            assertEquals(30, overview("CS101").seatsLeft());
+        } finally {
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(15, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
     public void timetableRejectsOverlappingMeetingsAndAllowsAdjacentOnes() {
         enrollment.processEnrollment("S001", "CS101");
         RuleViolation violation = assertThrows(RuleViolation.class,
